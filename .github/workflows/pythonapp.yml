@@ -8,38 +8,39 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-    - uses: actions/checkout@v1
-    - name: Set up Python 3.7
-      uses: actions/setup-python@v1
-      with:
-        python-version: 3.7
+    - uses: actions/checkout@v4
+    - name: Set up Python 3.8
+      # The pinned numpy/matplotlib need Python 3.8, which setup-python no longer
+      # ships for the current ubuntu-latest image. uv installs a standalone build.
+      run: |
+        python3 -m venv "$RUNNER_TEMP/bootstrap"
+        "$RUNNER_TEMP/bootstrap/bin/pip" install --quiet uv
+        "$RUNNER_TEMP/bootstrap/bin/uv" venv --python 3.8 "$RUNNER_TEMP/py38"
+        echo "VIRTUAL_ENV=$RUNNER_TEMP/py38" >> "$GITHUB_ENV"
+        echo "$RUNNER_TEMP/py38/bin" >> "$GITHUB_PATH"
+        echo "$RUNNER_TEMP/bootstrap/bin" >> "$GITHUB_PATH"
     - name: Install Python dependencies
       run: |
-        python -m pip install --upgrade pip
-        python -m pip install -r requirements.txt
-    - name: Install Trampoline
+        python --version
+        uv pip install -r requirements.txt flake8 pytest
+    - name: Install Trampoline trace tools
+      # lib/Trace.py imports StaticInfo, TraceReader, TraceEvaluate and TraceExport
+      # from /opt/trampoline/extra/trace-tools. TraceExport.py was removed from
+      # Trampoline's trace branch in 2021, so pin the May 2020 commit this code was
+      # written against. Only the Python trace tools are needed to run the tests.
       run: |
-        cd
-        git clone https://github.com/TrampolineRTOS/trampoline.git
-        cd trampoline
-        git checkout -b trace origin/trace
-        cd goil/makefile-unix/
-        ./build+release.py
-        sudo cp goil /usr/local/bin
-        cd ../../viper
-        make
-        export VIPER_PATH=/opt/trampoline/viper
-        echo 'export VIPER_PATH=/opt/trampoline/viper' >> ~/.bashrc
-        cd
-        sudo mv trampoline /opt
+        git clone https://github.com/TrampolineRTOS/trampoline.git "$HOME/trampoline"
+        git -C "$HOME/trampoline" checkout 7ad4cdc0
+        sudo mkdir -p /opt/trampoline/extra
+        sudo cp -r "$HOME/trampoline/extra/trace-tools" /opt/trampoline/extra/
     - name: Lint with flake8
       run: |
-        pip install flake8
         # stop the build if there are Python syntax errors or undefined names
         flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics
         # exit-zero treats all errors as warnings. The GitHub editor is 127 chars wide
         flake8 . --count --exit-zero --max-complexity=10 --max-line-length=127 --statistics
     - name: Test with pytest
+      env:
+        MPLBACKEND: Agg
       run: |
-        pip install pytest
         pytest
