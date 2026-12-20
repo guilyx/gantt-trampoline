@@ -28,8 +28,13 @@
   </p>
 </p>
 
+## Learn from this project
+
+[docs/LEARNING.md](docs/LEARNING.md): flashcards on real-time scheduling (utilisation, Liu & Layland, RM vs DM, response-time analysis, preemption), built on Gantt charts this repo really produces.
+
 ## Table of Contents
 
+* [Learn from this project](#learn-from-this-project)
 * [About the Project](#about-the-project)
 * [Setup](#setup)
 * [Run](#run)
