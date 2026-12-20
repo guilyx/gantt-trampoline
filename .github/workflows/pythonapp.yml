@@ -10,13 +10,19 @@ jobs:
     steps:
     - uses: actions/checkout@v4
     - name: Set up Python 3.8
-      uses: actions/setup-python@v5
-      with:
-        python-version: '3.8'
+      # The pinned numpy/matplotlib need Python 3.8, which setup-python no longer
+      # ships for the current ubuntu-latest image. uv installs a standalone build.
+      run: |
+        python3 -m venv "$RUNNER_TEMP/bootstrap"
+        "$RUNNER_TEMP/bootstrap/bin/pip" install --quiet uv
+        "$RUNNER_TEMP/bootstrap/bin/uv" venv --python 3.8 "$RUNNER_TEMP/py38"
+        echo "VIRTUAL_ENV=$RUNNER_TEMP/py38" >> "$GITHUB_ENV"
+        echo "$RUNNER_TEMP/py38/bin" >> "$GITHUB_PATH"
+        echo "$RUNNER_TEMP/bootstrap/bin" >> "$GITHUB_PATH"
     - name: Install Python dependencies
       run: |
-        python -m pip install --upgrade pip
-        python -m pip install -r requirements.txt
+        python --version
+        uv pip install -r requirements.txt flake8 pytest
     - name: Install Trampoline trace tools
       # lib/Trace.py imports StaticInfo, TraceReader, TraceEvaluate and TraceExport
       # from /opt/trampoline/extra/trace-tools. TraceExport.py was removed from
@@ -29,7 +35,6 @@ jobs:
         sudo cp -r "$HOME/trampoline/extra/trace-tools" /opt/trampoline/extra/
     - name: Lint with flake8
       run: |
-        pip install flake8
         # stop the build if there are Python syntax errors or undefined names
         flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics
         # exit-zero treats all errors as warnings. The GitHub editor is 127 chars wide
@@ -38,5 +43,4 @@ jobs:
       env:
         MPLBACKEND: Agg
       run: |
-        pip install pytest
         pytest
